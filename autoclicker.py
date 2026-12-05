@@ -215,7 +215,7 @@ class AutoClickerApp:  # รวมหน้าจอและการทำง�
         controls.grid_columnconfigure(0, weight=1, uniform="control_buttons")  # แบ่งพื้นที่คอลัมน์แรก
         controls.grid_columnconfigure(1, weight=1, uniform="control_buttons")  # แบ่งพื้นที่คอลัมน์ที่สองให้เท่ากัน
         self.start_btn = tk.Button(  # สร้างปุ่มเริ่มทำงาน
-            controls, text="เริ่มทำงาน", command=self.start_clicking,  # ผูกปุ่มกับฟังก์ชันเริ่ม
+            controls, text="เริ่มทำงาน  [F1]", command=self.start_clicking,  # ผูกปุ่มกับฟังก์ชันเริ่ม
             bg="#123D35", fg=colors["green"], activebackground="#195746",  # สีปุ่มเริ่ม
             activeforeground="#FFFFFF", disabledforeground="#60756F",  # สีข้อความปกติและตอนปิด
             relief="flat", bd=0, cursor="hand2",  # ซ่อนขอบและเปลี่ยนเคอร์เซอร์
@@ -232,7 +232,7 @@ class AutoClickerApp:  # รวมหน้าจอและการทำง�
         self.stop_btn.grid(row=0, column=1, sticky="ew", padx=(5, 0))  # วางในคอลัมน์ขวา
 
         tk.Label(  # สร้างคำใบ้ปุ่มลัดด้านล่าง
-            main, text="X  /  ADD POSITION     •     F4  /  GLOBAL STOP",  # ข้อความสรุปปุ่มลัด
+            main, text="F1  /  START     •     X  /  ADD POSITION     •     F4  /  GLOBAL STOP",  # ข้อความสรุปปุ่มลัด
             bg=colors["background"], fg=colors["muted"],  # สีพื้นหลังและข้อความรอง
             font=("Consolas", 8),  # ใช้ฟอนต์แบบคงความกว้าง
         ).pack(anchor="center", pady=(1, 0))  # จัดไว้กึ่งกลางด้านล่าง
@@ -427,12 +427,18 @@ class AutoClickerApp:  # รวมหน้าจอและการทำง�
         return "break"  # ไม่ส่งเหตุการณ์ F4 ต่อไปยังวิดเจ็ตอื่น
 
     def watch_global_stop_hotkey(self):  # ตรวจปุ่มลัดและเมาส์ทั่วหน้าจอ
-        """ตรวจ X, F4 และคลิกเมาส์ทั่วระบบในเธรดเบื้องหลัง"""
+        """ตรวจ F1, X, F4 และคลิกเมาส์ทั่วระบบในเธรดเบื้องหลัง"""
         was_pressed = False  # เก็บสถานะปุ่ม F4 รอบก่อน
+        was_start_pressed = False  # เก็บสถานะปุ่ม F1 รอบก่อน
         was_add_position_pressed = False  # เก็บสถานะปุ่ม X รอบก่อน
         mouse_was_pressed = False  # เก็บสถานะเมาส์ซ้ายรอบก่อน
         try:  # เริ่มตรวจสถานะจาก Windows
             while not self.hotkey_stop_event.wait(0.03):  # ตรวจทุก 30 มิลลิวินาทีจนกว่าจะถูกสั่งหยุด
+                start_pressed = bool(ctypes.windll.user32.GetAsyncKeyState(0x70) & 0x8000)  # อ่านสถานะปุ่ม F1
+                if start_pressed and not was_start_pressed:  # จับเฉพาะจังหวะกด F1 ใหม่
+                    self.hotkey_events.put("start")  # ส่งคำสั่งเริ่มทำงาน
+                was_start_pressed = start_pressed  # บันทึกสถานะ F1 รอบนี้
+
                 add_position_pressed = bool(  # แปลงสถานะปุ่ม X เป็นค่าบูลีน
                     ctypes.windll.user32.GetAsyncKeyState(0x58) & 0x8000  # อ่านสถานะปุ่ม X
                 )  # แปลงสถานะปุ่มเป็น True/False
@@ -464,6 +470,8 @@ class AutoClickerApp:  # รวมหน้าจอและการทำง�
 
             if event == "stop" and self.is_running:  # ตรวจคำสั่งหยุด
                 self.stop_clicking()  # หยุดคลิกเมื่อได้รับเหตุการณ์ F4
+            elif event == "start" and not self.is_running:  # ตรวจคำสั่งเริ่มเมื่อยังไม่ได้ทำงาน
+                self.start_clicking()  # เริ่มทำงานเหมือนกดปุ่มเริ่ม
             elif event == "add_position" and not self.is_running:  # ตรวจคำสั่งเพิ่มตำแหน่ง
                 self.start_pick_position()  # เปิดโหมดรอคลิกเมื่อได้รับ X
             elif isinstance(event, tuple) and event[0] == "position":  # ตรวจเหตุการณ์ที่มีพิกัด
